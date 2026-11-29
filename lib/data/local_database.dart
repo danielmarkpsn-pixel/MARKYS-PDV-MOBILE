@@ -17,8 +17,8 @@ class LocalDatabase {
     if (_db != null) return _db!;
     _db = await openDatabase(
       join(await getDatabasesPath(), 'markys_pdv_$userId.db'),
-      version: 5,
-      onUpgrade: (db, old, version) async { if (old < 2) await upgradeStock(db); if (old < 3) await upgradeCustomers(db); if (old < 4) await upgradeSales(db); if (old < 5) await upgradeFinance(db); },
+      version: 6,
+      onUpgrade: (db, old, version) async { if (old < 2) await upgradeStock(db); if (old < 3) await upgradeCustomers(db); if (old < 4) await upgradeSales(db); if (old < 5) await upgradeFinance(db); if (old < 6) await upgradeCash(db); },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -87,12 +87,19 @@ class LocalDatabase {
         await upgradeCustomers(db);
         await upgradeSales(db);
         await upgradeFinance(db);
+        await upgradeCash(db);
         await db.execute('CREATE INDEX idx_products_business ON products(business_id)');
         await db.execute('CREATE INDEX idx_sales_business_date ON sales(business_id, created_at)');
       },
     );
     await _db!.execute('PRAGMA foreign_keys = ON');
     return _db!;
+  }
+
+  Future<void> upgradeCash(Database db) async {
+    await db.execute('CREATE TABLE cash_sessions (id INTEGER PRIMARY KEY, business_id INTEGER NOT NULL REFERENCES businesses(id), opened_at TEXT NOT NULL, opening_cents INTEGER NOT NULL CHECK(opening_cents >= 0), closed_at TEXT, expected_cents INTEGER, counted_cents INTEGER CHECK(counted_cents >= 0))');
+    await db.execute('CREATE UNIQUE INDEX cash_one_open ON cash_sessions(business_id) WHERE closed_at IS NULL');
+    await db.execute("CREATE TABLE cash_movements (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES cash_sessions(id), kind TEXT NOT NULL CHECK(kind IN ('Sangria','Suprimento','Despesa')), amount_cents INTEGER NOT NULL CHECK(amount_cents > 0), description TEXT NOT NULL, created_at TEXT NOT NULL)");
   }
 
   Future<void> upgradeFinance(Database db) async {
