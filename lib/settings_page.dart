@@ -17,7 +17,7 @@ class SettingsPage extends StatefulWidget {
 }
 class _SettingsPageState extends State<SettingsPage>{
   late final local=LocalDatabase.forUser(widget.userId);
-  static const tables=['businesses','categories','products','customers','sales','sale_items','sale_payments','debt_receipts','stock_movements','open_orders'];
+  static const tables=['businesses','categories','products','customers','sales','sale_items','sale_payments','debt_receipts','stock_movements','open_orders','cash_sessions','cash_movements'];
   bool busy=false;
   void notify(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> run(Future<void> Function() task) async{
@@ -44,7 +44,7 @@ class _SettingsPageState extends State<SettingsPage>{
       row['photo_path']=key;
     }
     final file=File(p.join((await getTemporaryDirectory()).path,'markys_${DateTime.now().millisecondsSinceEpoch}.markys'));
-    await file.writeAsString(jsonEncode({'format':1,'schema':5,'owner':widget.userId,'tables':data,'photos':photos}),flush:true);
+    await file.writeAsString(jsonEncode({'format':1,'schema':6,'owner':widget.userId,'tables':data,'photos':photos}),flush:true);
     await Share.shareXFiles([XFile(file.path)],text:'Backup MARKYS — contém dados privados');
   }
   Future<void> restore() async{
@@ -55,8 +55,9 @@ class _SettingsPageState extends State<SettingsPage>{
     final file=File(path);
     if(await file.length()>150*1024*1024)throw const FormatException('Arquivo superior a 150 MB');
     final doc=jsonDecode(await file.readAsString()) as Map<String,dynamic>;
-    if(doc['format']!=1||doc['schema']!=5||doc['owner']!=widget.userId)throw const FormatException('Backup incompatível ou de outra conta');
+    if(doc['format']!=1||![5,6].contains(doc['schema'])||doc['owner']!=widget.userId)throw const FormatException('Backup incompatível ou de outra conta');
     final data=doc['tables'] as Map<String,dynamic>;
+    if(doc['schema']==5){data['cash_sessions']=[];data['cash_movements']=[];}
     final photos=doc['photos'] as Map<String,dynamic>;
     if(data.length!=tables.length||!tables.every(data.containsKey)||(data['businesses'] as List).length!=1)throw const FormatException('Estrutura inválida');
     if(!mounted)return;
