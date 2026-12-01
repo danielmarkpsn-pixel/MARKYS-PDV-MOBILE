@@ -17,8 +17,8 @@ class LocalDatabase {
     if (_db != null) return _db!;
     _db = await openDatabase(
       join(await getDatabasesPath(), 'markys_pdv_$userId.db'),
-      version: 6,
-      onUpgrade: (db, old, version) async { if (old < 2) await upgradeStock(db); if (old < 3) await upgradeCustomers(db); if (old < 4) await upgradeSales(db); if (old < 5) await upgradeFinance(db); if (old < 6) await upgradeCash(db); },
+      version: 7,
+      onUpgrade: (db, old, version) async { if (old < 2) await upgradeStock(db); if (old < 3) await upgradeCustomers(db); if (old < 4) await upgradeSales(db); if (old < 5) await upgradeFinance(db); if (old < 6) await upgradeCash(db); if (old < 7) await upgradeProfit(db); },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -88,12 +88,17 @@ class LocalDatabase {
         await upgradeSales(db);
         await upgradeFinance(db);
         await upgradeCash(db);
+        await upgradeProfit(db);
         await db.execute('CREATE INDEX idx_products_business ON products(business_id)');
         await db.execute('CREATE INDEX idx_sales_business_date ON sales(business_id, created_at)');
       },
     );
     await _db!.execute('PRAGMA foreign_keys = ON');
     return _db!;
+  }
+
+  Future<void> upgradeProfit(Database db) async {
+    await db.execute('ALTER TABLE sale_items ADD COLUMN cost_cents INTEGER');
   }
 
   Future<void> upgradeCash(Database db) async {
@@ -148,7 +153,7 @@ class LocalDatabase {
         if ((p['stock'] as int) < e.value) throw StateError('Estoque insuficiente: ${p['name']}');
         final price = p['sale_cents'] as int;
         subtotal += price * e.value;
-        items.add({'product_id':e.key,'quantity':e.value,'price_cents':price});
+        items.add({'product_id':e.key,'quantity':e.value,'price_cents':price,'cost_cents':p['cost_cents']});
       }
       if (discount > subtotal) throw StateError('Desconto superior ao subtotal');
       final total = subtotal-discount;
