@@ -15,6 +15,7 @@ class _ReportsPageState extends State<ReportsPage>{
   late final local=LocalDatabase.forUser(widget.userId);
   DateTimeRange range=DateTimeRange(start:DateTime(DateTime.now().year,DateTime.now().month),end:DateTime.now());
   List<Map<String,Object?>> sales=[],items=[],payments=[];
+  int cost=0,unknown=0,expenses=0;
   bool busy=true;
   String? error;
   @override
@@ -31,7 +32,9 @@ class _ReportsPageState extends State<ReportsPage>{
       final s=await db.rawQuery('SELECT s.* FROM sales s WHERE $condition ORDER BY s.created_at DESC',args);
       final i=await db.rawQuery('SELECT p.name,SUM(i.quantity) AS quantity,SUM(i.quantity*i.price_cents) AS gross FROM sale_items i JOIN sales s ON s.id=i.sale_id JOIN products p ON p.id=i.product_id WHERE $condition GROUP BY p.id ORDER BY quantity DESC',args);
       final p=await db.rawQuery('SELECT p.method,SUM(p.amount) AS amount FROM sale_payments p JOIN sales s ON s.id=p.sale_id WHERE $condition GROUP BY p.method ORDER BY amount DESC',args);
-      if(mounted)setState((){sales=s;items=i;payments=p;error=null;});
+      final costs=(await db.rawQuery('SELECT COALESCE(SUM(i.quantity*i.cost_cents),0) AS cost, COALESCE(SUM(CASE WHEN i.cost_cents IS NULL THEN 1 ELSE 0 END),0) AS unknown FROM sale_items i JOIN sales s ON s.id=i.sale_id WHERE $condition',args)).first;
+      final spending=(await db.rawQuery("SELECT COALESCE(SUM(m.amount_cents),0) AS total FROM cash_movements m JOIN cash_sessions c ON c.id=m.session_id WHERE c.business_id=? AND m.kind='Despesa' AND m.created_at>=? AND m.created_at<?",args)).first;
+      if(mounted)setState((){sales=s;items=i;payments=p;cost=costs['cost'] as int;unknown=costs['unknown'] as int;expenses=spending['total'] as int;error=null;});
     }catch(_){if(mounted)setState(()=>error='Não foi possível gerar o relatório');}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -53,6 +56,21 @@ class _ReportsPageState extends State<ReportsPage>{
       OutlinedButton.icon(onPressed:busy?null:()async{final r=await showDateRangePicker(context:context,firstDate:DateTime(2000),lastDate:DateTime.now(),initialDateRange:range);if(r!=null&&mounted){setState(()=>range=r);await load();}},icon:const Icon(Icons.date_range),label:Text('${date(range.start)} a ${date(range.end)}')),
       if(busy)const LinearProgressIndicator() else if(error!=null)TextButton(onPressed:load,child:Text(error!)) else ...[
         Card(child:Column(children:[ListTile(title:const Text('Vendas líquidas de descontos'),trailing:Text(saleMoney(total))),ListTile(title:const Text('Vendas concluídas'),trailing:Text('${sales.length}')),ListTile(title:const Text('Ticket médio'),trailing:Text(saleMoney(sales.isEmpty?0:(total/sales.length).round()))),ListTile(title:const Text('Descontos'),trailing:Text(saleMoney(discount)))])),
+        Card(child:Column(children:[
+          ListTile(title:const Text('Custo registrado das mercadorias'),trailing:Text(saleMoney(cost))),
+          ListTile(title:const Text('Despesas em dinheiro'),trailing:Text(saleMoney(expenses))),
+          ListTile(title:const Text('Lucro bruto'),trailing:Text(unknown==0?saleMoney(total-cost):'Indisponível')),
+          ListTile(title:const Text('Resultado após despesas registradas'),trailing:Text(unknown==0?saleMoney(total-cost-expenses):'Indisponível')),
+          if(unknown>0)Padding(padding:const EdgeInsets.all(12),child:Text('$unknown itens vendidos sem custo histórico. Não é possível calcular o lucro completo.')),
+          const Padding(padding:EdgeInsets.all(12),child:Text('Resultado parcial: não inclui despesas não registradas, impostos ou taxas. Vendas a prazo são contabilizadas na data da venda.')),
+        ])),
+        Wrap(spacing:8,children:[
+          for(final period in ['Hoje','Mês','Ano'])ActionChip(label:Text(period),onPressed:()async{
+            final now=DateTime.now();
+            setState(()=>range=DateTimeRange(start:period=='Hoje'?DateTime(now.year,now.month,now.day):period=='Mês'?DateTime(now.year,now.month):DateTime(now.year),end:now));
+            await load();
+          }),
+        ]),
         const Text('Produtos mais vendidos (unidades)'),
         ...items.map((i)=>ListTile(title:Text(i['name'].toString()),subtitle:LinearProgressIndicator(value:(i['quantity'] as num)/(items.first['quantity'] as num)),trailing:Text('${i['quantity']}'))),
         const Divider(),const Text('Formas de pagamento na venda'),
