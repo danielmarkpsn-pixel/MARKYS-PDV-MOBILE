@@ -17,8 +17,8 @@ class LocalDatabase {
     if (_db != null) return _db!;
     _db = await openDatabase(
       join(await getDatabasesPath(), 'markys_pdv_$userId.db'),
-      version: 7,
-      onUpgrade: (db, old, version) async { if (old < 2) await upgradeStock(db); if (old < 3) await upgradeCustomers(db); if (old < 4) await upgradeSales(db); if (old < 5) await upgradeFinance(db); if (old < 6) await upgradeCash(db); if (old < 7) await upgradeProfit(db); },
+      version: 8,
+      onUpgrade: (db, old, version) async { if (old < 2) await upgradeStock(db); if (old < 3) await upgradeCustomers(db); if (old < 4) await upgradeSales(db); if (old < 5) await upgradeFinance(db); if (old < 6) await upgradeCash(db); if (old < 7) await upgradeProfit(db); if (old < 8) await upgradeExpenses(db); },
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: (db, version) async {
         await db.execute('''
@@ -89,12 +89,18 @@ class LocalDatabase {
         await upgradeFinance(db);
         await upgradeCash(db);
         await upgradeProfit(db);
+        await upgradeExpenses(db);
         await db.execute('CREATE INDEX idx_products_business ON products(business_id)');
         await db.execute('CREATE INDEX idx_sales_business_date ON sales(business_id, created_at)');
       },
     );
     await _db!.execute('PRAGMA foreign_keys = ON');
     return _db!;
+  }
+
+  Future<void> upgradeExpenses(Database db) async {
+    await db.execute("CREATE TABLE expenses (id INTEGER PRIMARY KEY, business_id INTEGER NOT NULL REFERENCES businesses(id), category TEXT NOT NULL, description TEXT NOT NULL, method TEXT NOT NULL CHECK(method IN ('Pix','Débito','Crédito','Transferência','Boleto','Outro')), amount_cents INTEGER NOT NULL CHECK(amount_cents>0), created_at TEXT NOT NULL)");
+    await db.execute('CREATE INDEX expenses_business_date ON expenses(business_id,created_at)');
   }
 
   Future<void> upgradeProfit(Database db) async {
