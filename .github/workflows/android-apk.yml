@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test SQLite finance
+        run: python3 -m unittest discover -s tests -v
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
