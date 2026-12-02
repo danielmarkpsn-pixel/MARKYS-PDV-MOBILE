@@ -45,6 +45,9 @@ class _ReportsPageState extends State<ReportsPage>{
       final dir=await getTemporaryDirectory();
       final file=File('${dir.path}/vendas_markys.csv');
       final lines=['Venda;Data;Total (R\$);Desconto (R\$)',...sales.map((s)=>"${s['id']};${s['created_at']};${((s['total_cents'] as int)/100).toStringAsFixed(2).replaceAll('.',',')};${((s['discount_cents'] as int)/100).toStringAsFixed(2).replaceAll('.',',')}")];
+      String money(int n)=>(n/100).toStringAsFixed(2).replaceAll('.',',');
+      final total=sales.fold<int>(0,(a,s)=>a+(s['total_cents'] as int));
+      lines.addAll(['','Indicador;Valor (R\$)','Início;${date(range.start)}','Fim;${date(range.end)}','Faturamento;${money(total)}','Custo registrado;${money(cost)}','Despesas;${money(expenses)}','Lucro bruto;${unknown==0?money(total-cost):"Indisponível"}','Resultado após despesas;${unknown==0?money(total-cost-expenses):"Indisponível"}','Itens sem custo histórico;$unknown']);
       await file.writeAsString('\uFEFF${lines.join('\r\n')}');
       await Share.shareXFiles([XFile(file.path)],text:'Relatório de vendas MARKYS');
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Falha ao compartilhar relatório')));}
@@ -63,7 +66,7 @@ class _ReportsPageState extends State<ReportsPage>{
           ListTile(title:const Text('Lucro bruto'),trailing:Text(unknown==0?saleMoney(total-cost):'Indisponível')),
           ListTile(title:const Text('Resultado após despesas registradas'),trailing:Text(unknown==0?saleMoney(total-cost-expenses):'Indisponível')),
           if(unknown>0)Padding(padding:const EdgeInsets.all(12),child:Text('$unknown itens vendidos sem custo histórico. Não é possível calcular o lucro completo.')),
-          const Padding(padding:EdgeInsets.all(12),child:Text('Resultado parcial: não inclui despesas não registradas, impostos ou taxas. Vendas a prazo são contabilizadas na data da venda.')),
+          const Padding(padding:EdgeInsets.all(12),child:Text('Resultado parcial: não inclui despesas, impostos ou taxas que não tenham sido registrados. Vendas a prazo são contabilizadas na data da venda.')),
         ])),
         Wrap(spacing:8,children:[
           for(final period in ['Hoje','Mês','Ano'])ActionChip(label:Text(period),onPressed:()async{
