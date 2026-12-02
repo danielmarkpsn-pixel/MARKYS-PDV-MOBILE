@@ -22,11 +22,9 @@ class _CashPageState extends State<CashPage>{
   Future<Map<String,int>> summarize(DatabaseExecutor db,Map<String,Object?> current,String end)async{
     final id=current['business_id'],start=current['opened_at'];
     final result=<String,int>{'Dinheiro':0,'Pix':0,'Débito':0,'Crédito':0,'Fiado':0};
-    final rows=await db.rawQuery("SELECT p.method,SUM(p.amount) AS total FROM sale_payments p JOIN sales s ON s.id=p.sale_id WHERE s.business_id=? AND s.created_at>=? AND s.created_at<=? AND (s.cancelled_at IS NULL OR s.cancelled_at>?) GROUP BY p.method",[id,start,end,end]);
+    final rows=await db.rawQuery("SELECT p.method,SUM(p.amount) AS total FROM sale_payments p JOIN sales s ON s.id=p.sale_id WHERE s.business_id=? AND s.created_at>=? AND s.created_at<=? GROUP BY p.method",[id,start,end]);
     final receipts=await db.rawQuery("SELECT r.method,SUM(r.amount) AS total FROM debt_receipts r JOIN sales s ON s.id=r.sale_id WHERE s.business_id=? AND r.created_at>=? AND r.created_at<=? GROUP BY r.method",[id,start,end]);
     for(final r in [...rows,...receipts]){final key=r['method'] as String;result[key]=(result[key]??0)+(r['total'] as int);}
-    final cancellations=await db.rawQuery("SELECT p.method,SUM(p.amount) AS total FROM sale_payments p JOIN sales s ON s.id=p.sale_id WHERE s.business_id=? AND s.created_at<? AND s.cancelled_at>=? AND s.cancelled_at<=? GROUP BY p.method",[id,start,start,end]);
-    for(final r in cancellations){final key=r['method'] as String;result[key]=(result[key]??0)-(r['total'] as int);}
     return result;
   }
   int balance(Map<String,Object?> current,Map<String,int> sums,List<Map<String,Object?>> entries)=>
@@ -90,7 +88,7 @@ class _CashPageState extends State<CashPage>{
       Text('Saldo inicial: ${saleMoney(session!['opening_cents'] as int)}'),
       Text('Dinheiro esperado: ${saleMoney(expected)}'),
       for(final e in totals.entries)ListTile(title:Text(e.key),trailing:Text(saleMoney(e.value))),
-      const Text('Cancelamentos registrados são tratados como estorno na forma original. Confira os valores efetivamente devolvidos.'),
+      const Text('Cancelamento não movimenta dinheiro automaticamente. Se houver devolução em espécie, registre uma sangria com a referência da venda.'),
       FilledButton(onPressed:()=>register('Fechamento'),child:const Text('Fechar caixa')),
       for(final kind in ['Sangria','Suprimento','Despesa'])OutlinedButton(onPressed:()=>register(kind),child:Text(kind)),
       for(final m in movements)ListTile(title:Text('${m['kind']} — ${saleMoney(m['amount_cents'] as int)}'),subtitle:Text('${m['description']}')),
