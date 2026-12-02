@@ -55,6 +55,9 @@ class _ReportsPageState extends State<ReportsPage>{
   @override
   Widget build(BuildContext context){
     final total=sales.fold<int>(0,(a,s)=>a+(s['total_cents'] as int));
+    final daily=<String,int>{};
+    for(final s in sales.reversed){final day=s['created_at'].toString().split('T').first;daily[day]=(daily[day]??0)+(s['total_cents'] as int);}
+    final peak=daily.values.fold<int>(1,(a,b)=>a>b?a:b);
     final discount=sales.fold<int>(0,(a,s)=>a+(s['discount_cents'] as int));
     return Scaffold(appBar:AppBar(title:const Text('Estatísticas'),actions:[IconButton(onPressed:busy||error!=null?null:export,icon:const Icon(Icons.share),tooltip:'Exportar CSV')]),body:ListView(padding:const EdgeInsets.all(12),children:[
       OutlinedButton.icon(onPressed:busy?null:()async{final r=await showDateRangePicker(context:context,firstDate:DateTime(2000),lastDate:DateTime.now(),initialDateRange:range);if(r!=null&&mounted){setState(()=>range=r);await load();}},icon:const Icon(Icons.date_range),label:Text('${date(range.start)} a ${date(range.end)}')),
@@ -75,6 +78,15 @@ class _ReportsPageState extends State<ReportsPage>{
             await load();
           }),
         ]),
+        Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text('Evolução do faturamento',style:Theme.of(context).textTheme.titleMedium),
+          if(daily.isEmpty)const Text('Sem vendas no período'),
+          for(final entry in daily.entries)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[Expanded(child:Text(entry.key.split('-').reversed.join('/'))),Text(saleMoney(entry.value))]),
+            const SizedBox(height:4),
+            LinearProgressIndicator(value:entry.value/peak,minHeight:12,borderRadius:BorderRadius.circular(4)),
+          ])),
+        ]))),
         const Text('Produtos mais vendidos (unidades)'),
         ...items.map((i)=>ListTile(title:Text(i['name'].toString()),subtitle:LinearProgressIndicator(value:(i['quantity'] as num)/(items.first['quantity'] as num)),trailing:Text('${i['quantity']}'))),
         const Divider(),const Text('Formas de pagamento na venda'),
