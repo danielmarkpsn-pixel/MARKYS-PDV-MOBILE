@@ -58,6 +58,9 @@ class _SettingsPageState extends State<SettingsPage>{
     if(doc['format']!=1||![5,6,7,8].contains(doc['schema'])||doc['owner']!=widget.userId)throw const FormatException('Backup incompatível ou de outra conta');
     final data=doc['tables'] as Map<String,dynamic>;
     if(doc['schema']!=8)data['expenses']=[];
+    if([5,6].contains(doc['schema'])){
+      for(final item in data['sale_items'] as List){(item as Map)['cost_cents']=null;}
+    }
     if(doc['schema']==5){data['cash_sessions']=[];data['cash_movements']=[];}
     final photos=doc['photos'] as Map<String,dynamic>;
     if(data.length!=tables.length||!tables.every(data.containsKey)||(data['businesses'] as List).length!=1)throw const FormatException('Estrutura inválida');
