@@ -23,6 +23,8 @@ class MarkysTheme {
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+    listTileTheme: const ListTileThemeData(dense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 2)),
+    visualDensity: VisualDensity.compact,
     cardTheme: CardThemeData(
       color: Colors.white,
       elevation: 0,
