@@ -4,6 +4,7 @@ import 'data/local_database.dart';
 import 'sales_page.dart';
 import 'receipt_page.dart';
 import 'cash_page.dart';
+import 'expenses_page.dart';
 
 class CommercePage extends StatefulWidget {
   const CommercePage({super.key,required this.userId,required this.mode});
@@ -71,6 +72,7 @@ class _CommercePageState extends State<CommercePage>{
     final due=debts.fold<int>(0,(s,r)=>s+(r['balance'] as int));
     return Scaffold(appBar:AppBar(title:Text(widget.mode)),floatingActionButton:orders?FloatingActionButton(onPressed:busy?null:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>SalesPage(userId:widget.userId)));if(mounted)await load();},child:const Icon(Icons.add)):null,body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:TextButton(onPressed:load,child:Text(error!))):ListView(padding:const EdgeInsets.all(12),children:[
       if(finance)FilledButton.icon(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CashPage(userId:widget.userId))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Controle de caixa')),
+      if(finance)FilledButton.icon(onPressed:busy?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ExpensesPage(userId:widget.userId))),icon:const Icon(Icons.receipt_long),label:const Text('Despesas')),
       if(finance)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[Text('Vendas concluídas: ${saleMoney(gross)}'),Text('A receber: ${saleMoney(due)}'),Text('Recebido: ${saleMoney(gross-due)}')]))),
       if((finance?debts:rows).isEmpty)const Center(child:Text('Nenhum registro')),
       ...(finance?debts:rows).map((r)=>Card(child:ListTile(
